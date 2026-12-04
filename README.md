@@ -100,6 +100,15 @@ src/
   analysis.py
   build_sqlite.py
   build_dashboard.py
+  parse_specs.py      spec extraction from seller-written titles
+  model_data.py       modelling table, built on the cleaning rules above
+  features.py         feature matrix with explicit missingness flags
+  model.py            baselines, Ridge, gradient boosting, GroupKFold
+  evaluate.py         naira-scale scoring and segment breakdowns
+
+scripts/
+  run_model.py
+  make_model_charts.py
 
 notebooks/
   market_analysis.ipynb
@@ -112,6 +121,8 @@ dashboard/
 
 reports/
   analysis_findings.md
+  model_metrics.json
+  model/              out-of-fold predictions and charts
 
 docs/
   data_dictionary.md
@@ -119,6 +130,8 @@ docs/
 
 tests/
   test_cleaning.py
+  test_parse_specs.py
+  test_model_data.py
 ```
 
 The older notebook and files are still in the repository for project history, but the folders above contain the cleaned-up version of the project.
@@ -224,6 +237,75 @@ python src/scraper.py --pages 50 --delay 1
 
 Because websites change over time, the scraper selectors may need to be updated if Jumia changes its page structure.
 
+## Predicting listing prices
+
+Having cleaned the listings, I wanted to know how much of a phone's advertised price is explained by the specifications in its title. So I built a price model on the same 1,890 smartphones the analysis above describes.
+
+![Models compared against the baseline](reports/model/model_vs_baseline.png)
+
+Out-of-fold results:
+
+| Approach | MAE (₦) | Median AE (₦) | MAPE | R² (log) | Within ±20% |
+|---|---:|---:|---:|---:|---:|
+| Global median *(baseline)* | 322,814 | 149,687 | 69.2% | −0.03 | 18.3% |
+| Brand median *(baseline)* | 275,623 | 118,502 | 54.1% | 0.28 | 23.5% |
+| Ridge | 154,171 | 59,871 | 27.9% | 0.813 | 47.7% |
+| **Gradient boosting** | **155,936** | **49,078** | **26.0%** | **0.819** | **53.3%** |
+
+**Gradient boosting cuts mean absolute error 43.4% below the brand-median baseline.** Ridge has a marginally lower mean error, but gradient boosting wins on median error, MAPE, R² and hit rate, so it is the model I would use. I have kept both because the comparison is the evidence.
+
+The baselines matter more than the models. "Look up the brand's median price" needs no machine learning and gets MAE ₦275,623. Anything that cannot clear that bar is decoration.
+
+### How it is validated
+
+A random split would make this look far better than it is. The same handset appears many times with different colours, sellers and bundles, so a random split puts a Galaxy A56 in training and the same phone in black in the test set, and the model scores well by memorising.
+
+Rows are therefore grouped into **540 model families** — brand plus the first few meaningful title tokens — and validated with `GroupKFold`, so a handset seen in training never appears in the test fold.
+
+I also drop `Old Price` and `Calculated Discount` before modelling. `Calculated Discount = (Old Price − Price) / Old Price`, so given those two columns the price is recoverable by arithmetic. They are removed inside `build_modelling_table()` rather than merely left out of the feature list, so a later change cannot reintroduce them by accident.
+
+The model uses `is_smartphone_candidate()` — the same rule as the analysis — so the 52 tablets, headphones and calculators are excluded rather than flagged. A Redmi Pad priced like a tablet teaches the model nothing about phones.
+
+### Where it fails
+
+![Error by price band](reports/model/error_by_price_band.png)
+
+- **Premium phones break it.** The priciest quartile carries MAE ₦441,700 and R² of −0.19. Apple is the worst brand by far: MAE ₦1,481,957 and R² −6.06 across 26 listings.
+- **Within-band ordering is poor.** R² inside each individual quartile is negative (−0.15, −1.91, −1.77, −0.19). Overall R² of 0.819 comes almost entirely from separating cheap phones from expensive ones. The model answers "roughly what should this cost?" and not "which of these two is dearer?".
+- **Unparseable titles cost accuracy.** Listings where RAM and storage could not be read have MAPE 41.8% against 25.2% for parsed ones.
+
+### Reading specs out of the titles
+
+The specifications only exist in seller-written titles, and no two sellers write them the same way:
+
+```text
+"128GB ROM + 8GB RAM"        storage first, both labelled
+"8GBRAM/256GB ROM"           no space before RAM
+"(256GB + 8GB)"              unlabelled, storage first
+"128+4GB"                    unit only on the second number
+"256+8"                      no units at all
+"6G+128G"                    single-letter unit
+"2 Go De Ram/64 Go De Rom"   French
+"12GB - 1TB"                 terabyte storage
+```
+
+Final parse rates: RAM 96.4%, storage 98.0%, screen 78.7%, battery 37.4%.
+
+Two mistakes I made and then fixed, both now covered by tests:
+
+1. **`4G` and `5G` are network generations, not capacities.** Treating a bare `G` as gigabytes read "Galaxy S20 5G" as 5GB of RAM. It corrupted about a fifth of the rows, and because the wrong values were plausible it *raised* the apparent parse rate from 92.0% to 95.3%. A rising parse rate is not evidence of a better parser.
+2. **Camera specs look like memory.** `(50/8)MP` contributed an `8` that became 8GB of RAM. An unlabelled pair is now only accepted when one side is a real storage size of 32GB or more, which megapixel counts never are.
+
+### Running the model
+
+```bash
+python scripts/run_model.py          # validate and write reports/
+python scripts/make_model_charts.py  # charts
+pytest -q                            # 37 tests
+```
+
+Every number above comes from `reports/model_metrics.json`.
+
 ## Limitations
 
 There are a few things I would not use this dataset to claim:
@@ -237,6 +319,8 @@ There are a few things I would not use this dataset to claim:
 The dataset is also a single snapshot, so it cannot show how prices or product availability changed over time.
 
 Rating/review data is incomplete, and the historical product URLs were not captured correctly.
+
+The price model inherits all of this. It is fitted to asking prices in a single snapshot, so it cannot say anything about price movement or about what buyers actually paid. Samsung is 44% of the listings, so it is mostly fitted to Samsung's pricing logic. No hyperparameter search was run, so the figures are a floor rather than a ceiling.
 
 I kept repeated product titles in the dataset and flagged them instead of automatically deleting them because the same title may represent different sellers or offers.
 
