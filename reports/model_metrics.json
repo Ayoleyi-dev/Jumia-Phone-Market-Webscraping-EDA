@@ -1,0 +1,43 @@
+{
+  "rows_raw": 1960,
+  "exact_duplicates_removed": 15,
+  "rows_dropped_no_price": 3,
+  "non_phones_excluded": 52,
+  "smartphones_modelled": 1890,
+  "model_families": 540,
+  "n_splits": 5,
+  "split": "GroupKFold by model family",
+  "target": "log(price_ngn)",
+  "headline_model": "gbm",
+  "results": {
+    "global_median": {
+      "MAE_ngn": 322814.3371575846,
+      "MedAE_ngn": 149686.96803864915,
+      "MAPE_pct": 69.23720484060864,
+      "R2_log": -0.027876229536310637,
+      "within_20pct": 18.253968253968253
+    },
+    "brand_median": {
+      "MAE_ngn": 275623.11697077955,
+      "MedAE_ngn": 118502.42719876503,
+      "MAPE_pct": 54.14092866079585,
+      "R2_log": 0.2758141189393044,
+      "within_20pct": 23.49206349206349
+    },
+    "ridge": {
+      "MAE_ngn": 154171.15124915965,
+      "MedAE_ngn": 59870.531539793825,
+      "MAPE_pct": 27.946431380426358,
+      "R2_log": 0.8134066569679329,
+      "within_20pct": 47.72486772486773
+    },
+    "gbm": {
+      "MAE_ngn": 155935.80673964915,
+      "MedAE_ngn": 49078.13670916413,
+      "MAPE_pct": 25.95258171930913,
+      "R2_log": 0.8192022855873431,
+      "within_20pct": 53.333333333333336
+    }
+  },
+  "improvement_over_brand_median_pct": 43.42426409894318
+}

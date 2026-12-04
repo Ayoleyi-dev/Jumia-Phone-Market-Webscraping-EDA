@@ -1,0 +1,33 @@
+# Text files are stored and checked out with LF, so line endings stay
+# consistent across machines and a one-line edit never shows up as a
+# whole-file diff.
+* text=auto eol=lf
+
+# Source and docs
+*.py     text eol=lf
+*.md     text eol=lf
+*.sql    text eol=lf
+*.yml    text eol=lf
+*.json   text eol=lf
+*.html   text eol=lf
+*.txt    text eol=lf
+*.ipynb  text eol=lf
+
+# Data files are never line-ending converted. The scraped dataset is the
+# input the published results are computed from, so it is left exactly as
+# captured rather than rewritten by a checkout.
+*.csv    -text
+*.tsv    -text
+*.xls    binary
+*.xlsx   binary
+
+# Binary: never converted, never diffed as text
+*.png    binary
+*.jpg    binary
+*.jpeg   binary
+*.gif    binary
+*.ico    binary
+*.webp   binary
+*.pdf    binary
+*.mp4    binary
+*.webm   binary
