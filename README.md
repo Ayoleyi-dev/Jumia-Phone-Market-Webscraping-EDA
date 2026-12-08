@@ -239,7 +239,7 @@ Because websites change over time, the scraper selectors may need to be updated 
 
 ## Predicting listing prices
 
-Having cleaned the listings, I wanted to know how much of a phone's advertised price is explained by the specifications in its title. So I built a price model on the same 1,890 smartphones the analysis above describes.
+Having cleaned the listings, I wanted to know how much of a phone's advertised price is explained by the specifications in its title. So I built a price model on the same phones. It uses 1,890 of the 1,908 listings above, after removing 15 exact duplicates and 3 listings without a price.
 
 ![Models compared against the baseline](reports/model/model_vs_baseline.png)
 
